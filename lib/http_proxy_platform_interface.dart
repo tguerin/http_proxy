@@ -1,5 +1,8 @@
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'http_proxy_method_channel.dart';
+
+import 'src/http_proxy_stub.dart'
+    if (dart.library.ffi) 'src/http_proxy_native.dart'
+    if (dart.library.js_interop) 'src/http_proxy_web.dart';
 
 abstract class HttpProxyPlatform extends PlatformInterface {
   /// Constructs a HttpProxyPlatform.
@@ -7,11 +10,9 @@ abstract class HttpProxyPlatform extends PlatformInterface {
 
   static final Object _token = Object();
 
-  static HttpProxyPlatform _instance = MethodChannelHttpProxy();
+  static HttpProxyPlatform _instance = HttpProxyPlatformImpl();
 
   /// The default instance of [HttpProxyPlatform] to use.
-  ///
-  /// Defaults to [MethodChannelHttpProxy].
   static HttpProxyPlatform get instance => _instance;
 
   /// Platform-specific implementations should set this with their own
@@ -28,5 +29,21 @@ abstract class HttpProxyPlatform extends PlatformInterface {
 
   Future<String?> getProxyPort() async {
     throw UnimplementedError('getProxyPort() has not been implemented.');
+  }
+}
+
+/// Implementation of [HttpProxyPlatform] using conditional imports
+/// to select between FFI (native) and web implementations.
+class HttpProxyPlatformImpl extends HttpProxyPlatform {
+  final HttpProxyImpl _impl = createHttpProxyImpl();
+
+  @override
+  Future<String?> getProxyHost() async {
+    return _impl.getProxyHost();
+  }
+
+  @override
+  Future<String?> getProxyPort() async {
+    return _impl.getProxyPort();
   }
 }

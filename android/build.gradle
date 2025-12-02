@@ -45,6 +45,26 @@ android {
 
     defaultConfig {
         minSdk = 21
+        
+        // NDK configuration
+        externalNativeBuild {
+            cmake {
+                cppFlags ""
+                arguments "-DANDROID_STL=c++_shared"
+            }
+        }
+        
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+        }
+    }
+    
+    // CMake build configuration
+    externalNativeBuild {
+        cmake {
+            path "src/main/CMakeLists.txt"
+            version "3.18.1"
+        }
     }
 
     dependencies {

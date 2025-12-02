@@ -5,19 +5,30 @@
 Pod::Spec.new do |s|
   s.name             = 'http_proxy'
   s.version          = '0.0.1'
-  s.summary          = 'A new Flutter plugin.'
+  s.summary          = 'A Flutter plugin to get system HTTP proxy settings.'
   s.description      = <<-DESC
-A new Flutter plugin.
+A Flutter plugin that retrieves system HTTP proxy settings using native APIs.
                        DESC
-  s.homepage         = 'http://example.com'
+  s.homepage         = 'https://github.com/wslaimin/http_proxy'
   s.license          = { :file => '../LICENSE' }
   s.author           = { 'Your Company' => 'email@example.com' }
   s.source           = { :path => '.' }
-  s.source_files = 'Classes/**/*'
-  s.public_header_files = 'Classes/**/*.h'
+  
+  # Include the shared C source files
+  s.source_files = '../src/proxy_apple.c', '../src/http_proxy.h'
+  s.public_header_files = '../src/http_proxy.h'
+  
   s.dependency 'Flutter'
-  s.platform = :ios, '8.0'
+  s.platform = :ios, '12.0'
+  
+  # Link against CFNetwork framework
+  s.frameworks = 'CFNetwork', 'CoreFoundation'
 
-  # Flutter.framework does not contain a i386 slice. Only x86_64 simulators are supported.
-  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'VALID_ARCHS[sdk=iphonesimulator*]' => 'x86_64' }
+  s.pod_target_xcconfig = {
+    'DEFINES_MODULE' => 'YES',
+    'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited)',
+    'CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES' => 'YES'
+  }
+  
+  s.swift_version = '5.0'
 end
