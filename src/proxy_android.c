@@ -9,6 +9,10 @@ static JavaVM* g_jvm = NULL;
 static pthread_key_t g_env_key;
 static pthread_once_t g_key_once = PTHREAD_ONCE_INIT;
 
+// Global state for proxy change notifications
+static ProxyChangedCallback g_callback = NULL;
+static jobject g_context = NULL;
+
 static void detach_current_thread(void* value) {
     if (g_jvm != NULL && value != NULL) {
         (*g_jvm)->DetachCurrentThread(g_jvm);
@@ -21,6 +25,7 @@ static void create_env_key(void) {
 
 // Called when the native library is loaded
 JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* reserved) {
+    (void)reserved;
     g_jvm = vm;
     pthread_once(&g_key_once, create_env_key);
     return JNI_VERSION_1_6;
@@ -126,3 +131,41 @@ FFI_EXPORT void free_proxy_string(const char* str) {
     }
 }
 
+// JNI method called by Kotlin when proxy changes
+JNIEXPORT void JNICALL
+Java_com_lm_http_1proxy_ProxyChangeListener_nativeOnProxyChanged(
+    JNIEnv* env, jclass clazz, jlong callback_ptr) {
+    (void)env;
+    (void)clazz;
+    
+    ProxyChangedCallback callback = (ProxyChangedCallback)(intptr_t)callback_ptr;
+    if (callback != NULL) {
+        callback();
+    }
+}
+
+FFI_EXPORT int register_proxy_changed_callback(ProxyChangedCallback callback) {
+    g_callback = callback;
+    return 1;
+}
+
+FFI_EXPORT int start_proxy_listener(void) {
+    // On Android, the listener needs to be started from the Dart side
+    // using the ProxyChangeListener Kotlin helper with an Android Context.
+    // The native code stores the callback, but actual registration
+    // must be done via platform channels or by the app.
+    // 
+    // For now, return success if a callback is registered.
+    // The Dart layer will handle calling the Kotlin helper.
+    return g_callback != NULL ? 1 : 0;
+}
+
+FFI_EXPORT void stop_proxy_listener(void) {
+    // Cleanup is handled by the Kotlin helper
+    g_callback = NULL;
+}
+
+// Export the callback pointer for use by Dart/Kotlin
+FFI_EXPORT void* get_proxy_callback_ptr(void) {
+    return (void*)g_callback;
+}

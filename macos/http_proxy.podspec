@@ -21,8 +21,8 @@ A Flutter plugin that retrieves system HTTP proxy settings using native APIs.
   s.dependency 'FlutterMacOS'
   s.platform = :osx, '10.14'
   
-  # Link against CFNetwork framework
-  s.frameworks = 'CFNetwork', 'CoreFoundation'
+  # Link against required frameworks
+  s.frameworks = 'CFNetwork', 'CoreFoundation', 'SystemConfiguration'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',

@@ -6,6 +6,12 @@
 
 #pragma comment(lib, "winhttp.lib")
 
+// Global state for proxy change notifications
+static ProxyChangedCallback g_callback = NULL;
+static HANDLE g_listener_thread = NULL;
+static HANDLE g_stop_event = NULL;
+static volatile int g_listener_running = 0;
+
 // Helper function to convert wide string to UTF-8 (caller must free)
 static char* wide_to_utf8(const wchar_t* wide_str) {
     if (wide_str == NULL) {
@@ -147,3 +153,135 @@ FFI_EXPORT void free_proxy_string(const char* str) {
     }
 }
 
+// Registry key path for Internet Settings (where proxy is stored)
+static const wchar_t* INTERNET_SETTINGS_KEY = 
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
+
+// Background thread function for monitoring registry changes
+static DWORD WINAPI listener_thread_func(LPVOID arg) {
+    (void)arg;
+    
+    HKEY hKey;
+    LONG result = RegOpenKeyExW(
+        HKEY_CURRENT_USER,
+        INTERNET_SETTINGS_KEY,
+        0,
+        KEY_NOTIFY,
+        &hKey
+    );
+    
+    if (result != ERROR_SUCCESS) {
+        return 1;
+    }
+    
+    HANDLE change_event = CreateEvent(NULL, FALSE, FALSE, NULL);
+    if (change_event == NULL) {
+        RegCloseKey(hKey);
+        return 1;
+    }
+    
+    HANDLE wait_handles[2] = { change_event, g_stop_event };
+    
+    while (g_listener_running) {
+        // Register for notification on the next change
+        result = RegNotifyChangeKeyValue(
+            hKey,
+            FALSE,  // Don't watch subtree
+            REG_NOTIFY_CHANGE_LAST_SET,  // Notify on value changes
+            change_event,
+            TRUE    // Asynchronous
+        );
+        
+        if (result != ERROR_SUCCESS) {
+            break;
+        }
+        
+        // Wait for either a change or stop signal
+        DWORD wait_result = WaitForMultipleObjects(2, wait_handles, FALSE, INFINITE);
+        
+        if (wait_result == WAIT_OBJECT_0) {
+            // Registry changed - invoke callback
+            if (g_callback != NULL && g_listener_running) {
+                g_callback();
+            }
+        } else if (wait_result == WAIT_OBJECT_0 + 1) {
+            // Stop event signaled
+            break;
+        } else {
+            // Error
+            break;
+        }
+    }
+    
+    CloseHandle(change_event);
+    RegCloseKey(hKey);
+    
+    return 0;
+}
+
+FFI_EXPORT int register_proxy_changed_callback(ProxyChangedCallback callback) {
+    g_callback = callback;
+    return 1;
+}
+
+FFI_EXPORT int start_proxy_listener(void) {
+    if (g_listener_running) {
+        return 1; // Already running
+    }
+    
+    if (g_callback == NULL) {
+        return 0; // No callback registered
+    }
+    
+    // Create stop event
+    g_stop_event = CreateEvent(NULL, TRUE, FALSE, NULL);
+    if (g_stop_event == NULL) {
+        return 0;
+    }
+    
+    // Start listener thread
+    g_listener_running = 1;
+    g_listener_thread = CreateThread(
+        NULL,
+        0,
+        listener_thread_func,
+        NULL,
+        0,
+        NULL
+    );
+    
+    if (g_listener_thread == NULL) {
+        CloseHandle(g_stop_event);
+        g_stop_event = NULL;
+        g_listener_running = 0;
+        return 0;
+    }
+    
+    return 1;
+}
+
+FFI_EXPORT void stop_proxy_listener(void) {
+    if (!g_listener_running) {
+        return;
+    }
+    
+    g_listener_running = 0;
+    
+    // Signal stop event
+    if (g_stop_event != NULL) {
+        SetEvent(g_stop_event);
+    }
+    
+    // Wait for thread to finish
+    if (g_listener_thread != NULL) {
+        WaitForSingleObject(g_listener_thread, 5000);
+        CloseHandle(g_listener_thread);
+        g_listener_thread = NULL;
+    }
+    
+    // Clean up
+    if (g_stop_event != NULL) {
+        CloseHandle(g_stop_event);
+        g_stop_event = NULL;
+    }
+}

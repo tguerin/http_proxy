@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'http_proxy_ffi.dart';
 
 /// Native implementation wrapper for conditional imports.
@@ -13,6 +15,12 @@ class HttpProxyImpl {
 
   String? getProxyPort() {
     return HttpProxyFfi.instance.getProxyPort();
+  }
+
+  Stream<void> get onProxyChanged => HttpProxyFfi.instance.onProxyChanged;
+
+  void dispose() {
+    HttpProxyFfi.instance.dispose();
   }
 }
 

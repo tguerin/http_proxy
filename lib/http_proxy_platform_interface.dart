@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'src/http_proxy_stub.dart'
@@ -30,6 +32,16 @@ abstract class HttpProxyPlatform extends PlatformInterface {
   Future<String?> getProxyPort() async {
     throw UnimplementedError('getProxyPort() has not been implemented.');
   }
+
+  /// Stream that emits when system proxy settings change.
+  Stream<void> get onProxyChanged {
+    throw UnimplementedError('onProxyChanged has not been implemented.');
+  }
+
+  /// Dispose of resources used by the platform implementation.
+  void dispose() {
+    throw UnimplementedError('dispose() has not been implemented.');
+  }
 }
 
 /// Implementation of [HttpProxyPlatform] using conditional imports
@@ -45,5 +57,13 @@ class HttpProxyPlatformImpl extends HttpProxyPlatform {
   @override
   Future<String?> getProxyPort() async {
     return _impl.getProxyPort();
+  }
+
+  @override
+  Stream<void> get onProxyChanged => _impl.onProxyChanged;
+
+  @override
+  void dispose() {
+    _impl.dispose();
   }
 }
